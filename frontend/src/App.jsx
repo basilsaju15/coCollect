@@ -6,6 +6,7 @@ function App() {
   const [startTime, setStartTime] = useState(0);
   const [endTime, setEndTime] = useState(0);
   const [loopEnabled, setLoopEnabled] = useState(true);
+  const [saveStatus, setSaveStatus] = useState('');
 
   const playerRef = useRef(null);
   const intervalRef = useRef(null);
@@ -14,6 +15,8 @@ function App() {
   const startTimeRef = useRef(startTime);
   const endTimeRef = useRef(endTime);
   const loopEnabledRef = useRef(loopEnabled);
+
+  const API_BASE_URL = 'http://localhost:8000';
 
   // Keep refs in sync with state
   useEffect(() => { startTimeRef.current = startTime; }, [startTime]);
@@ -32,6 +35,47 @@ function App() {
     } else {
       setVideoId(id);
     }
+    fetchLoopConfig(id);
+  };
+
+  const fetchLoopConfig = async (id) => {
+    try {
+      const response = await fetch(`${API_BASE_URL}/loops/${id}`);
+      if (response.ok) {
+        const data = await response.json();
+        setStartTime(data.startTime);
+        setEndTime(data.endTime);
+        setSaveStatus('Loaded saved loop config');
+      } else {
+        setStartTime(0);
+        setEndTime(0);
+        setSaveStatus('No saved configuration for this video');
+      }
+    } catch (error) {
+      console.error('Error fetching loop config:', error);
+      setSaveStatus('Failed to connect to backend');
+    }
+  };
+
+  const saveLoopConfig = async () => {
+    if (!videoId) return;
+    setSaveStatus('Saving...');
+    try {
+      const response = await fetch(`${API_BASE_URL}/loops`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ videoId, startTime, endTime }),
+      });
+      if (response.ok) {
+        setSaveStatus('Loop configuration saved!');
+      } else {
+        setSaveStatus('Failed to save configuration');
+      }
+    } catch (error) {
+      console.error('Error saving loop config:', error);
+      setSaveStatus('Error connecting to backend');
+    }
+    setTimeout(() => setSaveStatus(''), 3000);
   };
 
   const handleUrlChange = (e) => {
@@ -216,8 +260,20 @@ function App() {
                   <div className={`w-6 h-6 rounded-full transition-transform duration-300 ease-in-out ${loopEnabled ? 'translate-x-8 bg-black' : 'translate-x-0 bg-zinc-500'}`} />
                 </button>
               </div>
-              <p className="text-zinc-500 text-center text-sm leading-relaxed max-w-[200px]">
-                Playback will loop from <span className="text-zinc-300">{startTime}s</span> to <span className="text-zinc-300">{endTime}s</span>.
+
+              <button
+                onClick={saveLoopConfig}
+                disabled={!videoId}
+                className={`w-full py-4 rounded-2xl font-bold text-lg transition-all active:scale-95 shadow-lg flex items-center justify-center gap-2 ${
+                  videoId ? 'bg-white text-black hover:bg-zinc-200' : 'bg-zinc-800 text-zinc-600 cursor-not-allowed'
+                }`}
+              >
+                <svg xmlns="http://www.w3.org/2000/svg" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"></path><polyline points="17 21 17 13 7 13 7 21"></polyline><polyline points="7 3 7 8 15 8"></polyline></svg>
+                Save Loop
+              </button>
+
+              <p className="text-zinc-500 text-center text-sm leading-relaxed min-h-[1.25rem]">
+                {saveStatus || (videoId ? `Looping ${startTime}s to ${endTime}s` : '')}
               </p>
             </div>
           </div>
@@ -226,9 +282,9 @@ function App() {
         <footer className="pt-8 border-t border-zinc-900 flex flex-col md:flex-row justify-between items-center gap-4 text-zinc-600 text-sm">
           <p>© 2024 YouTube Loop Master</p>
           <div className="flex gap-6">
+            <span className="hover:text-zinc-400 cursor-default transition-colors">FastAPI Backend</span>
+            <span className="hover:text-zinc-400 cursor-default transition-colors">React Frontend</span>
             <span className="hover:text-zinc-400 cursor-default transition-colors">Clean UI</span>
-            <span className="hover:text-zinc-400 cursor-default transition-colors">No Ads</span>
-            <span className="hover:text-zinc-400 cursor-default transition-colors">Pure Focus</span>
           </div>
         </footer>
       </div>
